@@ -1,6 +1,6 @@
 import {ActivatedRouteSnapshot, ResolveFn} from '@angular/router';
 import {DemoPageQueryParamSchema, Employee} from './demo-model';
-import {parseQueryParams} from '../query-param-guard/parser';
+import {parseQueryParams} from '../query-param-guard';
 import {demoData} from './demo-data';
 
 /**
