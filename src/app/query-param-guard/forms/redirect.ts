@@ -2,7 +2,7 @@ import {DestroyRef, inject} from "@angular/core";
 import {Location} from "@angular/common";
 import {NavigationBehaviorOptions, Router} from '@angular/router';
 import * as z from 'zod';
-import {QueryParamShape, RawQueryParam} from './_internal/types';
+import {QueryParamShape, RawQueryParam} from '../_internal/types';
 
 /**
  * Defaults for one updater instance.
@@ -73,7 +73,7 @@ type PendingUpdate = {
  * }
  * ```
  */
-export function injectQueryParamUpdater<Shape extends QueryParamShape>(schema: z.ZodObject<Shape>, defaults: UpdaterDefaults = {}) {
+export function injectQueryParamModelUpdater<Shape extends QueryParamShape>(schema: z.ZodObject<Shape>, defaults: UpdaterDefaults = {}) {
   const router = inject(Router);
   const destroyRef = inject(DestroyRef);
   const keys = new Set(Object.keys(schema.shape));

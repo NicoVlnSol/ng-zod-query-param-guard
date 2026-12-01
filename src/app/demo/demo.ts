@@ -9,7 +9,7 @@ import {
   DepartmentValues,
   Employee
 } from './demo-model';
-import {injectQueryParamUpdater} from '../query-param-guard';
+import {injectQueryParamModelUpdater} from '../query-param-guard/forms';
 
 /**
  * Shows the employee table with filters bound to the route's query parameters.
@@ -36,7 +36,7 @@ export class DemoComponent implements InputsFromSchema<typeof DemoPageQueryParam
   public readonly data = input.required<Employee[]>();
 
   // Text and number edits share a debounce so the resolver runs after the user pauses.
-  private readonly updateQueryParams = injectQueryParamUpdater(DemoPageQueryParamSchema, {debounceMs: 300});
+  private readonly updateQueryParams = injectQueryParamModelUpdater(DemoPageQueryParamSchema, {debounceMs: 300});
 
 
   /**
