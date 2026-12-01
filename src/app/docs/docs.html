@@ -1,1 +1,118 @@
-<p>docs works</p>
+<main class="docs">
+  <div class="docs-shell">
+    <div class="intro">
+      <div class="intro-copy">
+        <h1>Query parameters<br>with <a href="https://zod.dev">Zod.</a></h1>
+        <p>Use one schema to validate the URL, read typed filters in a resolver, and bind them to Angular signal inputs.</p>
+        <a class="start-link" routerLink="/docs" fragment="schema">
+          Get started <span aria-hidden="true">↓</span>
+        </a>
+      </div>
+
+      <aside class="url-example" aria-labelledby="example-title">
+        <h2 id="example-title">URL repair in action</h2>
+        <div class="url-row">
+          <span>Incoming URL</span>
+          <code>/demo?ageQuery=<mark>oops</mark></code>
+        </div>
+        <div class="url-change">
+          <span aria-hidden="true">↓</span> Guard removes the invalid age and fills the department
+        </div>
+        <div class="url-row">
+          <span>Repaired URL</span>
+          <code>/demo?departmentQuery=<mark>Backoffice</mark></code>
+        </div>
+        <a class="example-link" routerLink="/demo" [queryParams]="{ ageQuery: 'oops' }">
+          Try this URL <span aria-hidden="true">↗</span>
+        </a>
+      </aside>
+    </div>
+
+    <div class="guide">
+      <nav class="section-nav" aria-label="On this page">
+        <p>On this page</p>
+        <ul>
+          @for (section of sections; track section.id) {
+            <li><a routerLink="/docs" [fragment]="section.id">{{ section.title }}</a></li>
+          }
+          <li><a routerLink="/docs" fragment="url-behavior">URL behavior</a></li>
+        </ul>
+      </nav>
+
+      <article class="guide-content" aria-label="Setup guide">
+        @let feedback = copyFeedback();
+        @for (section of sections; track section.id) {
+          <section class="guide-section" [id]="section.id" [attr.aria-labelledby]="section.id + '-title'">
+            <h2 [id]="section.id + '-title'">{{ section.title }}</h2>
+            <p>{{ section.description }}</p>
+
+            <div class="code-sample">
+              <div class="code-toolbar">
+                <span>{{ section.file }}</span>
+                <button
+                  type="button"
+                  [attr.aria-label]="'Copy example for ' + section.title"
+                  (click)="copyCode(section)"
+                >{{ feedback?.section === section && feedback?.copied ? 'Copied' : 'Copy' }}</button>
+              </div>
+              <pre tabindex="0" [attr.aria-label]="'Code example for ' + section.title"><code [textContent]="section.code"></code></pre>
+            </div>
+            @if (feedback?.section === section && !feedback?.copied) {
+              <p class="copy-error">Clipboard access is unavailable. Select the code to copy it.</p>
+            }
+
+            @if (section.id === 'route') {
+              <p class="section-note">
+                In your app config, use <code>provideRouter(routes, withComponentInputBinding())</code>
+                to bind query values and resolved data to the component.
+              </p>
+            }
+
+            @if (section.id === 'updates') {
+              <p class="section-note">
+                Call the handler from the form control, for example
+                <code>(ngModelChange)="applyAgeQuery($event)"</code>.
+              </p>
+              <dl class="behavior-list">
+                <div><dt>A value</dt><dd>Sets the field in the URL.</dd></div>
+                <div><dt><code>null</code></dt><dd>Removes the field. The guard may fill a fallback for a required field.</dd></div>
+                <div><dt><code>undefined</code></dt><dd>Leaves the field alone, just like omitting the key.</dd></div>
+              </dl>
+              <p class="section-note">
+                The factory’s <code>debounceMs</code> applies by default. A call can override it with <code>0</code>
+                to send pending edits immediately. Use <code>replaceUrl: true</code> for typing so intermediate edits
+                replace the current history entry. Back and Forward discard edits still waiting to run.
+              </p>
+            }
+          </section>
+        }
+
+        <section class="guide-section" id="url-behavior" aria-labelledby="url-behavior-title">
+          <h2 id="url-behavior-title">URL behavior</h2>
+          <dl class="behavior-list">
+            <div>
+              <dt>Optional fields</dt>
+              <dd>The guard drops an invalid value when the field accepts omission and has no configured fallback.</dd>
+            </div>
+            <div>
+              <dt>Required fields</dt>
+              <dd>A missing or invalid value needs a fallback that passes the full schema. If repair fails, the guard cancels navigation.</dd>
+            </div>
+            <div>
+              <dt>Repeated fields</dt>
+              <dd>
+                A URL with <code>?tag=one</code> opens with a string. <code>?tag=one&amp;tag=two</code> opens with an array.
+                If both are valid for your route, accept both shapes in the field schema and normalize the result to an array.
+              </dd>
+            </div>
+          </dl>
+        </section>
+        <div class="sr-only" role="status">
+          @if (feedback) {
+            {{ feedback.copied ? 'Copied ' + feedback.section.file : 'Clipboard access is unavailable.' }}
+          }
+        </div>
+      </article>
+    </div>
+  </div>
+</main>

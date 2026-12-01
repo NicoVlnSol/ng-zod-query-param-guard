@@ -1,3 +1,25 @@
+:root {
+  --primary: rgb(30 102 25 / 0.91);
+  --surface: #fcfbf7;
+  --on-primary: white;
+  --danger: #8c4232;
+
+  --primary-dark: color-mix(in srgb, var(--primary) 85%, black);
+  --primary-hover: color-mix(in srgb, var(--primary) 65%, black);
+  --surface-tint: color-mix(in srgb, var(--primary) 7%, var(--surface));
+  --surface-raised: color-mix(in srgb, var(--primary) 1.5%, white);
+  --rule: 1px solid color-mix(in srgb, var(--primary) 13%, var(--surface));
+  --ink: color-mix(in srgb, var(--primary) 14%, #202020);
+  --muted: color-mix(in srgb, var(--ink) 76%, var(--surface));
+
+  --code-surface: color-mix(in srgb, var(--primary) 28%, #171a18);
+  --code-toolbar: color-mix(in srgb, var(--code-surface) 95%, white);
+  --code-divider: color-mix(in srgb, var(--code-surface) 84%, white);
+  --code-border: color-mix(in srgb, var(--code-surface) 63%, white);
+  --code-text: color-mix(in srgb, var(--primary) 7%, white);
+  --code-focus: color-mix(in srgb, var(--primary) 30%, white);
+}
+
 .page {
   --page-h-padding: 8px;
 
