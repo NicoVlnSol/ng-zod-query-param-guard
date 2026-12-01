@@ -1,0 +1,14 @@
+header {
+  border-bottom: 1px solid lightgray;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px;
+}
+
+header > h1 {
+  font-size: 3rem;
+  padding: 0;
+  margin: 0;
+}
