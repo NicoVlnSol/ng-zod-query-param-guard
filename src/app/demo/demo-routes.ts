@@ -4,6 +4,7 @@ import {DemoDataResolver} from './demo-data-resolver';
 import {DemoComponent} from './demo';
 import {queryParamGuard} from '../query-param-guard';
 import {DemoPageQueryParamSchema, Department} from "./demo-model";
+import {SignalFormsDemo} from './signal-forms/signal-forms-demo';
 
 export const demoRoutes: Routes = [
   {
@@ -13,6 +14,15 @@ export const demoRoutes: Routes = [
       {
         path: 'forms',
         component: FormsDemo,
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+        resolve: {
+          data: DemoDataResolver
+        },
+        canActivate: [queryParamGuard(DemoPageQueryParamSchema, {fallbacks: {departmentQuery: Department.BACKOFFICE}})]
+      },
+      {
+        path: 'signal-forms',
+        component: SignalFormsDemo,
         runGuardsAndResolvers: 'paramsOrQueryParamsChange',
         resolve: {
           data: DemoDataResolver

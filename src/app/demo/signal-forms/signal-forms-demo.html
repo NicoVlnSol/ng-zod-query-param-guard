@@ -1,0 +1,31 @@
+<main class="page">
+  <table style="width: 100%" form>
+    <thead>
+    <tr>
+      <th>Name</th>
+      <th>Age</th>
+      <th>Department</th>
+    </tr>
+    <tr>
+      <th><input type="text" [formField]="filtersForm.nameQuery" aria-label="Name Filter"></th>
+      <th><input type="number" [formField]="filtersForm.ageQuery" aria-label="Age Filter"></th>
+      <th><select [formField]="filtersForm.departmentQuery" aria-label="Department Filter">
+        @for (department of Departments; track department) {
+          <option [value]="department">{{ department }}</option>
+        }
+      </select></th>
+    </tr>
+    </thead>
+
+    <tbody>
+      @for(employee of data(); track employee) {
+        <tr>
+          <td>{{ employee.name }}</td>
+          <td>{{ employee.age }}</td>
+          <td>{{ employee.department }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+</main>
