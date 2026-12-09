@@ -83,7 +83,7 @@
 
             @if (section.id === 'resolver') {
               <p class="section-note">
-                Both form examples receive these rows in the <code>data</code> input. Read <code>data()</code> in the template to display them.
+                Each form example receives these rows in the <code>data</code> input. Read <code>data()</code> in the template to display them.
               </p>
             }
           </section>
@@ -91,7 +91,7 @@
 
         <section class="guide-section" id="form-setup" aria-labelledby="form-setup-title">
           <h2 id="form-setup-title">Bind the filters</h2>
-          <p>Choose the form API your page uses. Both examples work with the schema, route, and resolver above.</p>
+          <p>Choose the form API your page uses. The examples share the schema, route, and resolver above.</p>
 
           @for (guide of formGuides; track guide.id) {
             <section class="guide-section" [id]="guide.id" [attr.aria-labelledby]="guide.id + '-title'">

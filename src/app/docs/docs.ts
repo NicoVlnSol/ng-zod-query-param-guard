@@ -58,7 +58,7 @@ export const DemoPageQueryParamSchema = z.object({
   {
     id: 'route',
     title: 'Configure the route',
-    description: 'Use the FiltersPage component from either form example below. Pass the schema to the guard, provide raw URL values for fallbacks, and rerun the guard and resolver when the query changes on the same page.',
+    description: 'Use the FiltersPage component from your chosen form example below. Pass the schema to the guard, provide raw URL values for fallbacks, and rerun the guard and resolver when the query changes on the same page.',
     file: 'app.routes.ts',
     code: `import { Routes } from '@angular/router';
 import { queryParamGuard } from './query-param-guard';
@@ -189,6 +189,65 @@ export class FiltersPage implements InputsFromSchema<typeof DemoPageQueryParamSc
       { term: 'Leave a key alone', description: 'Omit it or send undefined.' },
     ],
     note: 'The department handler uses debounceMs: 0 to flush the selection and any queued edits. The typing handlers use replaceUrl so edits replace the current history entry.',
+  },
+  {
+    id: 'reactive-forms',
+    title: 'Reactive Forms',
+    description: 'Import ReactiveFormsModule and pass the shared schema to injectQueryParamFormGroup. Bind the returned FormGroup with formGroup and use the schema keys as control names. The helper keeps the controls and the URL in sync.',
+    demoPath: '/demo/reactive-forms',
+    examples: [
+      {
+        id: 'reactive-form-group',
+        title: 'Reactive Forms component',
+        file: 'filters-page.ts',
+        code: `import { Component, input } from '@angular/core';
+import { ReactiveFormsModule } from '@angular/forms';
+import { injectQueryParamFormGroup } from '../query-param-guard/reactive-forms';
+import { DemoPageQueryParamSchema, DepartmentValues, type Employee } from './demo-model';
+
+@Component({
+  selector: 'app-filters-page',
+  imports: [ReactiveFormsModule],
+  templateUrl: './filters-page.html',
+})
+export class FiltersPage {
+  readonly data = input.required<Employee[]>();
+  protected readonly departments = DepartmentValues;
+
+  protected readonly filtersForm = injectQueryParamFormGroup(DemoPageQueryParamSchema, {
+    emptyValues: { nameQuery: '', ageQuery: null },
+    debounceMs: 300,
+    replaceUrl: true,
+  });
+}`,
+      },
+      {
+        id: 'reactive-form-template',
+        title: 'Reactive Forms template',
+        file: 'filters-page.html',
+        code: `<form [formGroup]="filtersForm">
+  <label>
+    Name
+    <input type="text" formControlName="nameQuery">
+  </label>
+
+  <label>
+    Age
+    <input type="number" formControlName="ageQuery">
+  </label>
+
+  <label>
+    Department
+    <select formControlName="departmentQuery">
+      @for (department of departments; track department) {
+        <option [value]="department">{{ department }}</option>
+      }
+    </select>
+  </label>
+</form>`,
+      },
+    ],
+    note: 'The group has a control for every schema key. The emptyValues option fills missing name and age values. Clearing either control removes its query key, and edits made during the debounce share one navigation.',
   },
   {
     id: 'signal-forms',
