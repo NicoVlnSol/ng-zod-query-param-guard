@@ -1,31 +1,9 @@
-<main class="page">
-  <table style="width: 100%">
-    <thead>
-    <tr>
-      <th>Name</th>
-      <th>Age</th>
-      <th>Department</th>
-    </tr>
-    <tr>
-      <th><input type="text" [ngModel]="nameQuery()" (ngModelChange)="applyNameQuery($event)" aria-label="Name Filter"></th>
-      <th><input type="number" [ngModel]="ageQuery()" (ngModelChange)="applyAgeQuery($event)" aria-label="Age Filter"></th>
-      <th><select [ngModel]="departmentQuery()" (ngModelChange)="applyDepartmentQuery($event)" aria-label="Department Filter">
-        @for (department of Departments; track department) {
-          <option [ngValue]="department">{{ department }}</option>
-        }
-      </select></th>
-    </tr>
-    </thead>
+<nav>
+  <ul class="menu">
+    <li><a routerLink="/demo/forms" routerLinkActive="active" class="menu-item">Forms</a></li>
+    <li><a routerLink="/demo/reactive-forms" routerLinkActive="active" class="menu-item">Reactive Forms</a></li>
+    <li><a routerLink="/demo/signal-forms" routerLinkActive="active" class="menu-item">Signal Forms</a></li>
+  </ul>
+</nav>
 
-    <tbody>
-      @for(employee of data(); track employee) {
-        <tr>
-          <td>{{ employee.name }}</td>
-          <td>{{ employee.age }}</td>
-          <td>{{ employee.department }}</td>
-        </tr>
-      }
-    </tbody>
-  </table>
-
-</main>
+<router-outlet />

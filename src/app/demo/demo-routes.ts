@@ -1,0 +1,29 @@
+import {Routes} from '@angular/router';
+import {FormsDemo} from './forms/forms-demo';
+import {DemoDataResolver} from './demo-data-resolver';
+import {DemoComponent} from './demo';
+import {queryParamGuard} from '../query-param-guard';
+import {DemoPageQueryParamSchema, Department} from "./demo-model";
+
+export const demoRoutes: Routes = [
+  {
+    path: '',
+    component: DemoComponent,
+    children: [
+      {
+        path: 'forms',
+        component: FormsDemo,
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+        resolve: {
+          data: DemoDataResolver
+        },
+        canActivate: [queryParamGuard(DemoPageQueryParamSchema, {fallbacks: {departmentQuery: Department.BACKOFFICE}})]
+      },
+
+      {
+        path: '**',
+        redirectTo: 'forms'
+      }
+    ]
+  }
+]
