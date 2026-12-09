@@ -39,7 +39,7 @@
   color: var(--primary);
 }
 
-.intro-copy p {
+.intro p {
   max-width: 430px;
   margin: 0 0 24px;
   color: var(--muted);
@@ -131,35 +131,31 @@
   font-size: 14px;
 }
 
-.section-nav p {
+nav p {
   margin: 0 0 8px;
   font-weight: 680;
 }
 
-.section-nav ul {
+nav ul {
   margin: 0;
   padding: 0 0 0 12px;
   border-left: var(--rule);
   list-style: none;
 }
 
-.section-nav li {
+nav li {
   margin: 0;
 }
 
-.section-nav a {
+nav a {
   display: block;
   padding: 5px 0;
   color: var(--muted);
   text-decoration: none;
 }
 
-.section-nav a:hover {
+nav a:hover {
   text-decoration: underline;
-}
-
-.guide-content {
-  min-width: 0;
 }
 
 .guide-section {
@@ -182,6 +178,15 @@
   max-width: 66ch;
   margin: 0 0 17px;
   color: var(--muted);
+}
+
+h3 {
+  margin: 0 0 8px;
+  font: 650 20px/1.3 system-ui;
+}
+
+.example + .example {
+  margin-top: 12px;
 }
 
 .code-sample {
@@ -216,7 +221,7 @@
   background: var(--code-divider);
 }
 
-.code-sample pre {
+pre {
   margin: 0;
   padding: 16px;
   overflow-x: auto;
@@ -224,7 +229,7 @@
   tab-size: 2;
 }
 
-.code-sample pre code {
+pre code {
   margin: 0;
   padding: 0;
   border: 0;
@@ -293,10 +298,10 @@
     position: static;
   }
 
-  .section-nav ul {
+  .section-nav > ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 16px;
+    column-gap: 16px;
     padding: 0;
     border: 0;
   }

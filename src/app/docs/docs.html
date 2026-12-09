@@ -3,7 +3,7 @@
     <div class="intro">
       <div class="intro-copy">
         <h1>Query parameters<br>with <a href="https://zod.dev">Zod.</a></h1>
-        <p>Use one schema to validate the URL, read typed filters in a resolver, and bind them to Angular signal inputs.</p>
+        <p>Use one schema to validate the URL, read typed filters in a resolver, and keep Angular forms in sync with the query.</p>
         <a class="start-link" routerLink="/docs" fragment="schema">
           Get started <span aria-hidden="true">↓</span>
         </a>
@@ -13,16 +13,16 @@
         <h2 id="example-title">URL repair in action</h2>
         <div class="url-row">
           <span>Incoming URL</span>
-          <code>/demo?ageQuery=<mark>oops</mark></code>
+          <code>/demo/forms?ageQuery=<mark>oops</mark></code>
         </div>
         <div class="url-change">
           <span aria-hidden="true">↓</span> Guard removes the invalid age and fills the department
         </div>
         <div class="url-row">
           <span>Repaired URL</span>
-          <code>/demo?departmentQuery=<mark>Backoffice</mark></code>
+          <code>/demo/forms?departmentQuery=<mark>Backoffice</mark></code>
         </div>
-        <a class="example-link" routerLink="/demo" [queryParams]="{ ageQuery: 'oops' }">
+        <a class="example-link" routerLink="/demo/forms" [queryParams]="{ ageQuery: 'oops' }">
           Try this URL <span aria-hidden="true">↗</span>
         </a>
       </aside>
@@ -35,57 +35,89 @@
           @for (section of sections; track section.id) {
             <li><a routerLink="/docs" [fragment]="section.id">{{ section.title }}</a></li>
           }
+          <li>
+            <a routerLink="/docs" fragment="form-setup">Bind the filters</a>
+            <ul>
+              @for (guide of formGuides; track guide.id) {
+                <li><a routerLink="/docs" [fragment]="guide.id">{{ guide.title }}</a></li>
+              }
+            </ul>
+          </li>
           <li><a routerLink="/docs" fragment="url-behavior">URL behavior</a></li>
         </ul>
       </nav>
 
       <article class="guide-content" aria-label="Setup guide">
         @let feedback = copyFeedback();
+        <ng-template #codeSample let-example let-anchor="anchor">
+          <div class="example" [attr.id]="anchor || null">
+            <div class="code-sample">
+              <div class="code-toolbar">
+                <span>{{ example.file }}</span>
+                <button
+                  type="button"
+                  [attr.aria-label]="'Copy example for ' + example.title"
+                  (click)="copyCode(example)"
+                >{{ feedback?.example === example && feedback?.copied ? 'Copied' : 'Copy' }}</button>
+              </div>
+              <pre tabindex="0" [attr.aria-label]="'Code example for ' + example.title"><code [textContent]="example.code"></code></pre>
+            </div>
+            @if (feedback?.example === example && !feedback?.copied) {
+              <p class="copy-error">Clipboard access is unavailable. Select the code to copy it.</p>
+            }
+          </div>
+        </ng-template>
+
         @for (section of sections; track section.id) {
           <section class="guide-section" [id]="section.id" [attr.aria-labelledby]="section.id + '-title'">
             <h2 [id]="section.id + '-title'">{{ section.title }}</h2>
             <p>{{ section.description }}</p>
-
-            <div class="code-sample">
-              <div class="code-toolbar">
-                <span>{{ section.file }}</span>
-                <button
-                  type="button"
-                  [attr.aria-label]="'Copy example for ' + section.title"
-                  (click)="copyCode(section)"
-                >{{ feedback?.section === section && feedback?.copied ? 'Copied' : 'Copy' }}</button>
-              </div>
-              <pre tabindex="0" [attr.aria-label]="'Code example for ' + section.title"><code [textContent]="section.code"></code></pre>
-            </div>
-            @if (feedback?.section === section && !feedback?.copied) {
-              <p class="copy-error">Clipboard access is unavailable. Select the code to copy it.</p>
-            }
+            <ng-container *ngTemplateOutlet="codeSample; context: { $implicit: section }" />
 
             @if (section.id === 'route') {
               <p class="section-note">
                 In your app config, use <code>provideRouter(routes, withComponentInputBinding())</code>
-                to bind query values and resolved data to the component.
+                to bind the resolver’s <code>data</code> to the component. This also binds query values to the named inputs in the FormsModule example.
               </p>
             }
 
-            @if (section.id === 'updates') {
+            @if (section.id === 'resolver') {
               <p class="section-note">
-                Call the handler from the form control, for example
-                <code>(ngModelChange)="applyAgeQuery($event)"</code>.
-              </p>
-              <dl class="behavior-list">
-                <div><dt>A value</dt><dd>Sets the field in the URL.</dd></div>
-                <div><dt><code>null</code></dt><dd>Removes the field. The guard may fill a fallback for a required field.</dd></div>
-                <div><dt><code>undefined</code></dt><dd>Leaves the field alone, just like omitting the key.</dd></div>
-              </dl>
-              <p class="section-note">
-                The factory’s <code>debounceMs</code> applies by default. A call can override it with <code>0</code>
-                to send pending edits immediately. Use <code>replaceUrl: true</code> for typing so intermediate edits
-                replace the current history entry. Back and Forward discard edits still waiting to run.
+                Both form examples receive these rows in the <code>data</code> input. Read <code>data()</code> in the template to display them.
               </p>
             }
           </section>
         }
+
+        <section class="guide-section" id="form-setup" aria-labelledby="form-setup-title">
+          <h2 id="form-setup-title">Bind the filters</h2>
+          <p>Choose the form API your page uses. Both examples work with the schema, route, and resolver above.</p>
+
+          @for (guide of formGuides; track guide.id) {
+            <section class="guide-section" [id]="guide.id" [attr.aria-labelledby]="guide.id + '-title'">
+              <h3 [id]="guide.id + '-title'">{{ guide.title }}</h3>
+              <p>{{ guide.description }}</p>
+              <p>
+                <a class="example-link" [routerLink]="guide.demoPath" [attr.aria-label]="'Try the ' + guide.title + ' demo'">
+                  Try the demo <span aria-hidden="true">↗</span>
+                </a>
+              </p>
+
+              @for (example of guide.examples; track example.id) {
+                <ng-container *ngTemplateOutlet="codeSample; context: { $implicit: example, anchor: example.id }" />
+              }
+
+              @if (guide.behavior; as behavior) {
+                <dl class="behavior-list">
+                  @for (item of behavior; track item.term) {
+                    <div><dt>{{ item.term }}</dt><dd>{{ item.description }}</dd></div>
+                  }
+                </dl>
+              }
+              <p class="section-note">{{ guide.note }}</p>
+            </section>
+          }
+        </section>
 
         <section class="guide-section" id="url-behavior" aria-labelledby="url-behavior-title">
           <h2 id="url-behavior-title">URL behavior</h2>
@@ -106,10 +138,11 @@
               </dd>
             </div>
           </dl>
+          <p class="section-note">Back and Forward discard edits that are still waiting to be written.</p>
         </section>
         <div class="sr-only" role="status">
           @if (feedback) {
-            {{ feedback.copied ? 'Copied ' + feedback.section.file : 'Clipboard access is unavailable.' }}
+            {{ feedback.copied ? 'Copied ' + feedback.example.title : 'Clipboard access is unavailable.' }}
           }
         </div>
       </article>

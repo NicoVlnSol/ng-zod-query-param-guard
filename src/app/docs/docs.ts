@@ -1,12 +1,26 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, DOCUMENT, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-interface GuideSection {
+interface CodeExample {
+  id: string;
+  title: string;
+  file: string;
+  code: string;
+}
+
+interface GuideSection extends CodeExample {
+  description: string;
+}
+
+interface FormGuide {
   id: string;
   title: string;
   description: string;
-  file: string;
-  code: string;
+  demoPath: string;
+  examples: readonly CodeExample[];
+  behavior?: readonly { term: string; description: string }[];
+  note: string;
 }
 
 const guideSections: readonly GuideSection[] = [
@@ -22,6 +36,8 @@ export enum Department {
   BACKOFFICE = 'Backoffice',
   CEO = 'CEO',
 }
+
+export const DepartmentValues = Object.values(Department);
 
 export interface Employee {
   name: string;
@@ -42,17 +58,17 @@ export const DemoPageQueryParamSchema = z.object({
   {
     id: 'route',
     title: 'Configure the route',
-    description: 'Pass the schema to the guard and provide a URL value for each field you want to repair with a fallback. Rerun the guard and resolver when the query changes on the same page.',
+    description: 'Use the FiltersPage component from either form example below. Pass the schema to the guard, provide raw URL values for fallbacks, and rerun the guard and resolver when the query changes on the same page.',
     file: 'app.routes.ts',
     code: `import { Routes } from '@angular/router';
 import { queryParamGuard } from './query-param-guard';
-import { DemoComponent } from './demo/demo';
+import { FiltersPage } from './demo/filters-page';
 import { DemoDataResolver } from './demo/demo-data-resolver';
 import { DemoPageQueryParamSchema, Department } from './demo/demo-model';
 
 export const routes: Routes = [{
   path: 'demo',
-  component: DemoComponent,
+  component: FiltersPage,
   canActivate: [queryParamGuard(DemoPageQueryParamSchema, {
     fallbacks: { departmentQuery: Department.BACKOFFICE },
   })],
@@ -82,16 +98,33 @@ export const DemoDataResolver: ResolveFn<Employee[]> =
     );
   };`,
   },
-  {
-    id: 'inputs',
-    title: 'Bind signal inputs',
-    description: 'Use the query keys as input names. InputsFromSchema checks the match at compile time. Use the field schema to convert the router’s string values when a signal needs a different type.',
-    file: 'demo.ts · component inputs',
-    code: `import { input } from '@angular/core';
-import { InputsFromSchema } from '../utils/type-utils';
-import { DemoPageQueryParamSchema, Department, Employee } from './demo-model';
+];
 
-export class DemoComponent implements InputsFromSchema<typeof DemoPageQueryParamSchema> {
+const formGuides: readonly FormGuide[] = [
+  {
+    id: 'forms-module',
+    title: 'FormsModule',
+    description: 'Use query keys as component input names and bind the controls with ngModel. The input transforms parse URL values, and change handlers send patches through injectQueryParamModelUpdater.',
+    demoPath: '/demo/forms',
+    examples: [
+      {
+        id: 'inputs',
+        title: 'FormsModule component',
+        file: 'filters-page.ts',
+        code: `import { Component, input } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { injectQueryParamModelUpdater } from '../query-param-guard/forms';
+import { InputsFromSchema } from '../utils/type-utils';
+import {
+  DemoPageQueryParamSchema, Department, DepartmentValues, type Employee,
+} from './demo-model';
+
+@Component({
+  selector: 'app-filters-page',
+  imports: [FormsModule],
+  templateUrl: './filters-page.html',
+})
+export class FiltersPage implements InputsFromSchema<typeof DemoPageQueryParamSchema> {
   readonly nameQuery = input.required<string | undefined>();
 
   readonly ageQuery = input.required<number | undefined, string | undefined>({
@@ -103,31 +136,118 @@ export class DemoComponent implements InputsFromSchema<typeof DemoPageQueryParam
   });
 
   readonly data = input.required<Employee[]>();
+  protected readonly departments = DepartmentValues;
+
+  private readonly updateQueryParams = injectQueryParamModelUpdater(
+    DemoPageQueryParamSchema,
+    { debounceMs: 300 },
+  );
+
+  protected applyNameQuery(name: string) {
+    return this.updateQueryParams({ nameQuery: name || null }, { replaceUrl: true });
+  }
+
+  protected applyAgeQuery(age: number | null) {
+    return this.updateQueryParams(
+      { ageQuery: age == null ? null : String(age) },
+      { replaceUrl: true },
+    );
+  }
+
+  protected applyDepartmentQuery(departmentQuery: Department) {
+    return this.updateQueryParams({ departmentQuery }, { debounceMs: 0 });
+  }
 }`,
+      },
+      {
+        id: 'updates',
+        title: 'FormsModule template',
+        file: 'filters-page.html',
+        code: `<label>
+  Name
+  <input type="text" [ngModel]="nameQuery()" (ngModelChange)="applyNameQuery($event)">
+</label>
+
+<label>
+  Age
+  <input type="number" [ngModel]="ageQuery()" (ngModelChange)="applyAgeQuery($event)">
+</label>
+
+<label>
+  Department
+  <select [ngModel]="departmentQuery()" (ngModelChange)="applyDepartmentQuery($event)">
+    @for (department of departments; track department) {
+      <option [ngValue]="department">{{ department }}</option>
+    }
+  </select>
+</label>`,
+      },
+    ],
+    behavior: [
+      { term: 'Set a key', description: 'Send the URL value. The age handler converts a number to a string.' },
+      { term: 'Remove a key', description: 'Send null. The guard may fill a fallback for a required field.' },
+      { term: 'Leave a key alone', description: 'Omit it or send undefined.' },
+    ],
+    note: 'The department handler uses debounceMs: 0 to flush the selection and any queued edits. The typing handlers use replaceUrl so edits replace the current history entry.',
   },
   {
-    id: 'updates',
-    title: 'Update the URL',
-    description: 'Create the updater in a component field initializer. Pass a patch with the fields that changed and use URL values, such as a string for age. The updater merges the patch into the current URL and the guard checks it.',
-    file: 'demo.ts · filter handlers',
-    code: `import { injectQueryParamUpdater } from '../query-param-guard';
+    id: 'signal-forms',
+    title: 'Signal Forms',
+    description: 'Pass the same schema to injectQueryParamFormModel and give the returned signal to form(). The helper reads the current URL, writes valid edits, and reloads the form when the query changes.',
+    demoPath: '/demo/signal-forms',
+    examples: [
+      {
+        id: 'signal-form-model',
+        title: 'Signal Forms component',
+        file: 'filters-page.ts',
+        code: `import { Component, input } from '@angular/core';
+import { FormField, form } from '@angular/forms/signals';
+import { injectQueryParamFormModel } from '../query-param-guard/signal-forms';
+import { DemoPageQueryParamSchema, DepartmentValues, type Employee } from './demo-model';
 
-// Add these members to DemoComponent.
-private readonly updateQueryParams = injectQueryParamUpdater(
-  DemoPageQueryParamSchema,
-  { debounceMs: 300 },
-);
+@Component({
+  selector: 'app-filters-page',
+  imports: [FormField],
+  templateUrl: './filters-page.html',
+})
+export class FiltersPage {
+  readonly data = input.required<Employee[]>();
+  protected readonly departments = DepartmentValues;
 
-protected applyAgeQuery(age: number | null) {
-  return this.updateQueryParams(
-    { ageQuery: age == null ? null : String(age) },
-    { replaceUrl: true },
-  );
-}
+  private readonly filters = injectQueryParamFormModel(DemoPageQueryParamSchema, {
+    emptyValues: { nameQuery: '', ageQuery: null },
+    debounceMs: 300,
+    replaceUrl: true,
+  });
 
-protected applyDepartmentQuery(departmentQuery: Department) {
-  return this.updateQueryParams({ departmentQuery }, { debounceMs: 0 });
+  protected readonly filtersForm = form(this.filters);
 }`,
+      },
+      {
+        id: 'signal-form-template',
+        title: 'Signal Forms template',
+        file: 'filters-page.html',
+        code: `<label>
+  Name
+  <input type="text" [formField]="filtersForm.nameQuery">
+</label>
+
+<label>
+  Age
+  <input type="number" [formField]="filtersForm.ageQuery">
+</label>
+
+<label>
+  Department
+  <select [formField]="filtersForm.departmentQuery">
+    @for (department of departments; track department) {
+      <option [value]="department">{{ department }}</option>
+    }
+  </select>
+</label>`,
+      },
+    ],
+    note: 'The emptyValues option gives missing name and age params values the controls can display. Clearing either input removes its query key. The debounce and history settings apply to the whole form.',
   },
 ];
 
@@ -135,27 +255,28 @@ protected applyDepartmentQuery(departmentQuery: Department) {
   selector: 'app-docs',
   templateUrl: './docs.html',
   styleUrls: ['./docs.css'],
-  imports: [RouterLink],
+  imports: [NgTemplateOutlet, RouterLink],
 })
 export class DocsComponent {
   private readonly document = inject(DOCUMENT);
 
   protected readonly sections = guideSections;
-  protected readonly copyFeedback = signal<{ section: GuideSection; copied: boolean } | null>(null);
+  protected readonly formGuides = formGuides;
+  protected readonly copyFeedback = signal<{ example: CodeExample; copied: boolean } | null>(null);
 
-  protected async copyCode(section: GuideSection): Promise<void> {
+  protected async copyCode(example: CodeExample): Promise<void> {
     const clipboard = this.document.defaultView?.navigator.clipboard;
 
     try {
       if (clipboard) {
-        await clipboard.writeText(section.code);
-        this.copyFeedback.set({ section, copied: true });
+        await clipboard.writeText(example.code);
+        this.copyFeedback.set({ example, copied: true });
         return;
       }
     } catch {
       // Some browser settings block clipboard writes. Leave the sample selectable.
     }
 
-    this.copyFeedback.set({ section, copied: false });
+    this.copyFeedback.set({ example, copied: false });
   }
 }
