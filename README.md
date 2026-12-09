@@ -1,28 +1,35 @@
 # Ng Zod Query Param Guard
 
-Use one Zod schema to validate the URL, read typed filters in a resolver, and bind them to Angular signal inputs.
+Use one Zod schema to validate Angular query parameters, read typed filters in a resolver, and sync form edits with the URL.
 
-## Try the demo
+## Try the demos
 
 ```bash
 npm ci
 npm start
 ```
 
-The guard removes the invalid age from `/demo?ageQuery=oops` and fills in the default department. The repaired URL is `/demo?departmentQuery=Backoffice`. [Try the invalid URL](http://localhost:4200/demo?ageQuery=oops) · [Open the docs page](http://localhost:4200/docs)
+- [FormsModule demo](http://localhost:4200/demo/forms)
+- [Reactive Forms demo](http://localhost:4200/demo/reactive-forms)
+- [Signal Forms demo](http://localhost:4200/demo/signal-forms)
+
+The guard repairs `/demo/forms?ageQuery=oops` by removing the invalid age and adding `departmentQuery=Backoffice`. [Try the invalid URL](http://localhost:4200/demo/forms?ageQuery=oops) · [Open the docs page](http://localhost:4200/docs)
 
 ## On this page
 
 - [Define a schema](#define-a-schema)
 - [Configure the route](#configure-the-route)
 - [Read filters in a resolver](#read-filters-in-a-resolver)
-- [Bind signal inputs](#bind-signal-inputs)
-- [Update the URL](#update-the-url)
+- [Bind the filters](#bind-the-filters)
+  - [FormsModule](#formsmodule)
+  - [Reactive Forms](#reactive-forms)
+  - [Signal Forms](#signal-forms)
+  - [Options for Reactive Forms and Signal Forms](#options-for-reactive-forms-and-signal-forms)
 - [URL behavior](#url-behavior)
 
 ## Define a schema
 
-Name each field after its URL key. The demo keeps name and age optional and requires a department. The age field converts URL text to a number. [`demo-model.ts`](src/app/demo/demo-model.ts)
+Name each field after its URL key. The demo keeps name and age optional and requires a department. The age field converts URL text to a number. [Demo schema](src/app/demo/demo-model.ts)
 
 ```ts
 import * as z from 'zod';
@@ -32,6 +39,8 @@ export enum Department {
   BACKOFFICE = 'Backoffice',
   CEO = 'CEO',
 }
+
+export const DepartmentValues = Object.values(Department);
 
 export interface Employee {
   name: string;
@@ -52,18 +61,18 @@ export const DemoPageQueryParamSchema = z.object({
 
 ## Configure the route
 
-Pass the schema to the guard and provide a URL value for each field you want to repair with a fallback. Rerun the guard and resolver when the query changes on the same page. [`app.routes.ts`](src/app/app.routes.ts)
+Pass the schema to the guard and supply raw URL values for fallbacks. Set `runGuardsAndResolvers` so query changes on the same page rerun validation and refresh the results. [Demo routes](src/app/demo/demo-routes.ts)
 
 ```ts
 import { Routes } from '@angular/router';
 import { queryParamGuard } from './query-param-guard';
-import { DemoComponent } from './demo/demo';
+import { FiltersPage } from './demo/filters-page';
 import { DemoDataResolver } from './demo/demo-data-resolver';
 import { DemoPageQueryParamSchema, Department } from './demo/demo-model';
 
 export const routes: Routes = [{
   path: 'demo',
-  component: DemoComponent,
+  component: FiltersPage,
   canActivate: [queryParamGuard(DemoPageQueryParamSchema, {
     fallbacks: { departmentQuery: Department.BACKOFFICE },
   })],
@@ -72,11 +81,11 @@ export const routes: Routes = [{
 }];
 ```
 
-In your app config, use `provideRouter(routes, withComponentInputBinding())` to bind query values and resolved data to the component. [`app.config.ts`](src/app/app.config.ts)
+Use `provideRouter(routes, withComponentInputBinding())` to deliver the resolver’s `data` to the page. Angular also uses it to populate the named query inputs in the FormsModule example. [App config](src/app/app.config.ts)
 
 ## Read filters in a resolver
 
-Pass the route snapshot and the same schema to the parser. The result uses the schema’s output types, so the resolver can compare ages as numbers and departments as enum values. [`demo-data-resolver.ts`](src/app/demo/demo-data-resolver.ts)
+Pass the route snapshot and the same schema to `parseQueryParams`. The parser returns the schema’s output, so the resolver can compare ages as numbers and departments as enum values. [Demo resolver](src/app/demo/demo-data-resolver.ts)
 
 ```ts
 import { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
@@ -97,16 +106,29 @@ export const DemoDataResolver: ResolveFn<Employee[]> =
   };
 ```
 
-## Bind signal inputs
+## Bind the filters
 
-Use the query keys as input names. `InputsFromSchema` checks the match at compile time. Use the field schema to convert the router’s string values when a signal needs a different type. [`demo.ts`](src/app/demo/demo.ts)
+Use the component and template from one of the following sections with the shared setup above. Save them as `filters-page.ts` and `filters-page.html` in `src/app/demo`. Read `data()` in the template to display the rows from the resolver.
+
+### FormsModule
+
+Use the query keys as component input names and bind them with `ngModel`. The input transforms parse URL values. Change handlers pass patches to `injectQueryParamModelUpdater`. [FormsModule demo source](src/app/demo/forms/forms-demo.ts)
 
 ```ts
-import { input } from '@angular/core';
+import { Component, input } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { injectQueryParamModelUpdater } from '../query-param-guard/forms';
 import { InputsFromSchema } from '../utils/type-utils';
-import { DemoPageQueryParamSchema, Department, Employee } from './demo-model';
+import {
+  DemoPageQueryParamSchema, Department, DepartmentValues, type Employee,
+} from './demo-model';
 
-export class DemoComponent implements InputsFromSchema<typeof DemoPageQueryParamSchema> {
+@Component({
+  selector: 'app-filters-page',
+  imports: [FormsModule],
+  templateUrl: './filters-page.html',
+})
+export class FiltersPage implements InputsFromSchema<typeof DemoPageQueryParamSchema> {
   readonly nameQuery = input.required<string | undefined>();
 
   readonly ageQuery = input.required<number | undefined, string | undefined>({
@@ -118,43 +140,168 @@ export class DemoComponent implements InputsFromSchema<typeof DemoPageQueryParam
   });
 
   readonly data = input.required<Employee[]>();
-}
-```
+  protected readonly departments = DepartmentValues;
 
-## Update the URL
-
-Create the updater in a component field initializer. Pass a patch with the fields that changed and use URL values, such as a string for age. The updater merges the patch into the current URL and the guard checks it. [`demo.ts`](src/app/demo/demo.ts)
-
-```ts
-import { injectQueryParamUpdater } from '../query-param-guard';
-
-// Add these members to DemoComponent.
-private readonly updateQueryParams = injectQueryParamUpdater(
-  DemoPageQueryParamSchema,
-  { debounceMs: 300 },
-);
-
-protected applyAgeQuery(age: number | null) {
-  return this.updateQueryParams(
-    { ageQuery: age == null ? null : String(age) },
-    { replaceUrl: true },
+  private readonly updateQueryParams = injectQueryParamModelUpdater(
+    DemoPageQueryParamSchema,
+    { debounceMs: 300 },
   );
-}
 
-protected applyDepartmentQuery(departmentQuery: Department) {
-  return this.updateQueryParams({ departmentQuery }, { debounceMs: 0 });
+  protected applyNameQuery(name: string) {
+    return this.updateQueryParams({ nameQuery: name || null }, { replaceUrl: true });
+  }
+
+  protected applyAgeQuery(age: number | null) {
+    return this.updateQueryParams(
+      { ageQuery: age == null ? null : String(age) },
+      { replaceUrl: true },
+    );
+  }
+
+  protected applyDepartmentQuery(departmentQuery: Department) {
+    return this.updateQueryParams({ departmentQuery }, { debounceMs: 0 });
+  }
 }
 ```
 
-Call the handler from the form control, for example `(ngModelChange)="applyAgeQuery($event)"`. [`demo.html`](src/app/demo/demo.html)
+```html
+<label>
+  Name
+  <input type="text" [ngModel]="nameQuery()" (ngModelChange)="applyNameQuery($event)">
+</label>
+
+<label>
+  Age
+  <input type="number" [ngModel]="ageQuery()" (ngModelChange)="applyAgeQuery($event)">
+</label>
+
+<label>
+  Department
+  <select [ngModel]="departmentQuery()" (ngModelChange)="applyDepartmentQuery($event)">
+    @for (department of departments; track department) {
+      <option [ngValue]="department">{{ department }}</option>
+    }
+  </select>
+</label>
+```
 
 | Patch value | Effect |
 | --- | --- |
-| A value | Sets the field in the URL. |
-| `null` | Removes the field. The guard may fill a fallback for a required field. |
-| `undefined` or an omitted key | Leaves the field alone. |
+| A value | Sets the query key. Pass a URL value, such as a string for age. |
+| `null` | Removes the key. The guard may fill a fallback for a required field. |
+| `undefined` or an omitted key | Leaves the key alone. |
 
-The factory’s `debounceMs` applies by default. A call can override it with `0` to send pending edits immediately. Use `replaceUrl: true` for typing so intermediate edits replace the current history entry. Back and Forward discard edits still waiting to run.
+Each call can override the updater’s default `debounceMs`. The department handler passes `0` to send the selection and any queued edits immediately. The name and age handlers pass `replaceUrl: true` to replace the current history entry when they write.
+
+### Reactive Forms
+
+`injectQueryParamFormGroup` creates a typed `FormGroup` with one control per schema key. Bind the group with `[formGroup]` and the controls with `formControlName`. [Reactive Forms demo source](src/app/demo/reactive-forms/reactive-forms-demo.ts)
+
+```ts
+import { Component, input } from '@angular/core';
+import { ReactiveFormsModule } from '@angular/forms';
+import { injectQueryParamFormGroup } from '../query-param-guard/reactive-forms';
+import { DemoPageQueryParamSchema, DepartmentValues, type Employee } from './demo-model';
+
+@Component({
+  selector: 'app-filters-page',
+  imports: [ReactiveFormsModule],
+  templateUrl: './filters-page.html',
+})
+export class FiltersPage {
+  readonly data = input.required<Employee[]>();
+  protected readonly departments = DepartmentValues;
+
+  protected readonly filtersForm = injectQueryParamFormGroup(DemoPageQueryParamSchema, {
+    emptyValues: { nameQuery: '', ageQuery: null },
+    debounceMs: 300,
+    replaceUrl: true,
+  });
+}
+```
+
+```html
+<form [formGroup]="filtersForm">
+  <label>
+    Name
+    <input type="text" formControlName="nameQuery">
+  </label>
+
+  <label>
+    Age
+    <input type="number" formControlName="ageQuery">
+  </label>
+
+  <label>
+    Department
+    <select formControlName="departmentQuery">
+      @for (department of departments; track department) {
+        <option [value]="department">{{ department }}</option>
+      }
+    </select>
+  </label>
+</form>
+```
+
+### Signal Forms
+
+`injectQueryParamFormModel` returns a writable signal. Pass it to `form()` and bind its fields with `[formField]`. [Signal Forms demo source](src/app/demo/signal-forms/signal-forms-demo.ts)
+
+```ts
+import { Component, input } from '@angular/core';
+import { FormField, form } from '@angular/forms/signals';
+import { injectQueryParamFormModel } from '../query-param-guard/signal-forms';
+import { DemoPageQueryParamSchema, DepartmentValues, type Employee } from './demo-model';
+
+@Component({
+  selector: 'app-filters-page',
+  imports: [FormField],
+  templateUrl: './filters-page.html',
+})
+export class FiltersPage {
+  readonly data = input.required<Employee[]>();
+  protected readonly departments = DepartmentValues;
+
+  private readonly filters = injectQueryParamFormModel(DemoPageQueryParamSchema, {
+    emptyValues: { nameQuery: '', ageQuery: null },
+    debounceMs: 300,
+    replaceUrl: true,
+  });
+
+  protected readonly filtersForm = form(this.filters);
+}
+```
+
+```html
+<label>
+  Name
+  <input type="text" [formField]="filtersForm.nameQuery">
+</label>
+
+<label>
+  Age
+  <input type="number" [formField]="filtersForm.ageQuery">
+</label>
+
+<label>
+  Department
+  <select [formField]="filtersForm.departmentQuery">
+    @for (department of departments; track department) {
+      <option [value]="department">{{ department }}</option>
+    }
+  </select>
+</label>
+```
+
+### Options for Reactive Forms and Signal Forms
+
+Both helpers read the URL when the component opens and refresh the form after navigation. They validate the merged query before writing it and keep invalid edits in the form.
+
+| Option | Effect |
+| --- | --- |
+| `emptyValues` | Fills missing optional fields with the selected values, such as `''` for name and `null` for age. Clearing a control to its configured value removes the query key. |
+| `debounceMs` | Sets how long to wait after the latest edit. The default is `0`. |
+| `replaceUrl` | Set to `true` to replace the current browser history entry on each write. The default is `false`. |
 
 ## URL behavior
 
@@ -163,6 +310,8 @@ The factory’s `debounceMs` applies by default. A call can override it with `0`
 | Optional | The guard drops an invalid value when the field accepts omission and has no configured fallback. |
 | Required | A missing or invalid value needs a fallback that passes the full schema. If repair fails, the guard cancels navigation. |
 | Repeated | A URL with `?tag=one` opens with a string. `?tag=one&tag=two` opens with an array. If both are valid for your route, accept both shapes in the field schema and normalize the result to an array. |
+
+Back and Forward discard edits that are still waiting to be written.
 
 ## Development
 
