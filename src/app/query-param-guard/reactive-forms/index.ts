@@ -1,1 +1,1 @@
-export * from './redirect';
+export * from './inject';
