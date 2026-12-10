@@ -1,14 +1,7 @@
-import {inject} from '@angular/core';
-import {
-  ActivatedRouteSnapshot,
-  CanActivateFn,
-  RedirectCommand,
-  Router,
-  RouterStateSnapshot,
-  UrlTree
-} from '@angular/router';
-import * as z from 'zod';
-import {QueryParamShape, RawQueryParam} from './_internal/types';
+import type {CanActivateFn} from '@angular/router';
+import type * as z from 'zod';
+import {createQuerySchemaValidator} from './_internal/query-schema-validation';
+import type {QueryParamShape, RawQueryParam} from './_internal/types';
 
 /**
  * Configures how the guard repairs query values that fail their field schema.
@@ -49,52 +42,11 @@ export interface QueryParamGuardOptions<Shape extends QueryParamShape> {
  * ```
  */
 export const queryParamGuard = <Shape extends QueryParamShape>(schema: z.ZodObject<Shape>, options?: QueryParamGuardOptions<Shape>) => {
-  const fallbacks = new Map(Object.entries(options?.fallbacks ?? {}));
+  const validate = createQuerySchemaValidator(schema, options?.fallbacks);
 
-  return ((route: ActivatedRouteSnapshot, state: RouterStateSnapshot) => {
-    const currentParams = route.queryParams;
-
-    // Check object-level rules before attempting individual field repairs.
-    if (schema.safeParse(currentParams).success) {
-      return true;
-    }
-
-    // Start with the full query so repairs carry through keys owned by other features.
-    const repairedParams = new Map(Object.entries(currentParams));
-
-    for (const [key, field] of Object.entries(schema.shape)) {
-      if (field.safeParse(repairedParams.get(key)).success) {
-        continue;
-      }
-
-      const fallback = fallbacks.get(key);
-      if (fallback !== undefined) {
-        repairedParams.set(key, fallback);
-      } else if (field.safeParse(undefined).success) {
-        // Omitting the field lets a Zod default take effect when the resolver parses it.
-        repairedParams.delete(key);
-      } else {
-        return false;
-      }
-    }
-
-    // Use the pending URL so matrix parameters and named outlets survive the redirect.
-    const router = inject(Router);
-    const target = router.parseUrl(state.url);
-    const repairedUrl = router.serializeUrl(
-      new UrlTree(target.root, Object.fromEntries(repairedParams), target.fragment)
-    );
-
-    // An object-level failure can leave every field valid and produce the same URL.
-    if (repairedUrl === router.serializeUrl(target)) {
-      return false;
-    }
-
-    // Recheck the whole query in the form Angular will read on the redirected navigation.
-    const redirect = router.parseUrl(repairedUrl);
-    return schema.safeParse(redirect.queryParams).success
-      ? new RedirectCommand(redirect)
-      : false;
+  return ((route, state) => {
+    const result = validate(route, state);
+    return result.success ? true : result.decision;
   }) satisfies CanActivateFn;
 }
 

@@ -1,8 +1,9 @@
 import {firstValueFrom, from, Observable} from 'rxjs';
 import * as z from 'zod';
+import {createQuerySchemaValidator} from './_internal/query-schema-validation';
 import type {QueryParamShape, RawQueryParam} from './_internal/types';
 import type {QueryParamGuardOptions} from './guard';
-import {CanActivateFn} from '@angular/router';
+import type {CanActivateFn} from '@angular/router';
 import {toObservable} from '@angular/core/rxjs-interop';
 
 type RepairValue = RawQueryParam | null;
@@ -429,20 +430,25 @@ export function checksFor<Shape extends QueryParamShape>(_schema: z.ZodObject<Sh
 }
 
 /**
- * Packages the Zod schema, fallbacks, and check tree into a guard configuration.
- * TypeScript checks that the top-level plan supplies every declared dependency.
+ * Creates an Angular guard that validates the query with Zod and redirects after a valid repair.
+ * Custom check plans are type-checked here. This guard currently runs the schema phase.
  *
  * @param schema The Zod object that defines the query contract.
  * @param options Raw URL fallbacks and the completed custom check plan.
- * @returns A definition for the guard runner. Check callbacks stay in the tree.
+ * @returns A guard that allows valid queries, redirects to a repaired URL, or cancels navigation.
  */
 export function queryParamGuard<Shape extends QueryParamShape, const Checks extends Plan<NoInfer<Shape>> = never>(
   schema: z.ZodObject<Shape>,
   options?: QueryParamGuardOptions<NoInfer<Shape>> & {
     checks?: Checks & ({} extends Needs<Checks> ? unknown : never);
   },
-) {
-  return {schema, ...options};
+): CanActivateFn {
+  const validate = createQuerySchemaValidator(schema, options?.fallbacks);
+
+  return (route, state) => {
+    const result = validate(route, state);
+    return result.success ? true : result.decision;
+  };
 }
 
 
