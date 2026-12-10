@@ -1,0 +1,137 @@
+<main class="highway-page">
+  <header class="intro">
+    <h1>Highway query checks</h1>
+    <p>Try a highway, two intersections, and their kilometer markers. The guard checks the highway first,
+      validates both endpoints in parallel, then checks that the start kilometer comes before or equals the end.</p>
+  </header>
+
+  <div class="experiment">
+    <form class="editor" aria-labelledby="editor-heading" (submit)="run($event)">
+      <h2 id="editor-heading">Try a URL</h2>
+      <p class="hint">Load an example or type your own values. Blank fields leave that filter out of the URL.</p>
+
+      <div class="presets" role="group" aria-label="Example queries">
+        @for (preset of presets; track preset.label) {
+          <button type="button" [attr.aria-pressed]="selectedPreset() === preset"
+                  (click)="selectPreset(preset)" [disabled]="pending()">{{ preset.label }}</button>
+        }
+      </div>
+      @if (selectedPreset(); as preset) {
+        <p class="preset-hint">{{ preset.hint }}</p>
+      }
+
+      <div class="field highway-field">
+        <label for="highway-code">Highway <code>route</code></label>
+        <input id="highway-code" type="text" list="highway-codes" autocomplete="off" spellcheck="false"
+               [formField]="highwayForm.route" aria-describedby="highway-hint">
+        <small id="highway-hint">
+          @if (selectedHighway(); as highway) {
+            @if (highway.intersections.length) {
+              Intersection suggestions match {{ highway.code }}.
+            } @else {
+              {{ highway.code }} has no intersections in this demo.
+            }
+          } @else {
+            Use A01, A02, or A03. An unknown highway blocks navigation.
+          }
+        </small>
+      </div>
+
+      <datalist id="highway-codes">
+        @for (highway of highways; track highway.code) {
+          <option [value]="highway.code"></option>
+        }
+      </datalist>
+      <datalist id="highway-intersections">
+        @for (intersection of selectedHighway()?.intersections ?? []; track intersection.name) {
+          <option [value]="intersection.name"></option>
+        }
+      </datalist>
+
+      <div class="endpoints">
+        @for (endpoint of endpoints; track endpoint.label) {
+          <fieldset>
+            <legend>{{ endpoint.label }}</legend>
+            <div class="field">
+              <label [for]="endpoint.intersection">Intersection</label>
+              <input [id]="endpoint.intersection" type="text" list="highway-intersections" autocomplete="off"
+                     [formField]="highwayForm[endpoint.intersection]">
+            </div>
+            <div class="field">
+              <label [for]="endpoint.kilometer">Kilometer</label>
+              <input [id]="endpoint.kilometer" type="text" autocomplete="off" spellcheck="false"
+                     [formField]="highwayForm[endpoint.kilometer]"
+                     [attr.aria-describedby]="endpoint.kilometer + '-hint'">
+              <small [id]="endpoint.kilometer + '-hint'">{{ kilometerHint(endpoint.intersection) }}</small>
+            </div>
+          </fieldset>
+        }
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="run" [disabled]="pending()">Run guard</button>
+        <button type="button" class="clear" (click)="clear()" [disabled]="pending()">Clear fields</button>
+      </div>
+    </form>
+
+    <section class="result" aria-labelledby="result-heading">
+      <h2 id="result-heading">Navigation result</h2>
+      <div class="decision" aria-live="polite">
+        @if (pending()) {
+          <p>Checking the URL…</p>
+        } @else if (result(); as result) {
+          <p class="status" [attr.data-outcome]="result.outcome">{{ outcomes[result.outcome].label }}</p>
+          <p>{{ outcomes[result.outcome].description }}</p>
+        } @else {
+          <p>Run the guard to see its decision.</p>
+        }
+      </div>
+
+      <dl class="urls">
+        @if (result(); as result) {
+          <div>
+            <dt>Requested URL</dt>
+            <dd><code>{{ result.requestedUrl }}</code></dd>
+          </div>
+        }
+        <div>
+          <dt>Active URL</dt>
+          <dd><code>{{ result()?.activeUrl ?? activeUrl() }}</code></dd>
+        </div>
+      </dl>
+
+      @if (result(); as result) {
+        @if (result.notes.length) {
+          <ul class="notes">
+            @for (note of result.notes; track note) {
+              <li>{{ note }}</li>
+            }
+          </ul>
+        }
+        @if (result.redirects > 0) {
+          <p class="hint">{{ result.redirects }} {{ result.redirects === 1 ? 'redirect' : 'redirects' }}</p>
+        }
+      }
+    </section>
+  </div>
+
+  <section class="lookup" aria-labelledby="lookup-heading">
+    <h2 id="lookup-heading">Valid values</h2>
+    <p class="hint">Intersections must belong to the selected highway. A kilometer needs its own intersection and must
+      be a whole number within the listed bounds. Both bounds are included.</p>
+    <table>
+      <thead>
+      <tr><th scope="col">Highway</th><th scope="col">Intersection</th><th scope="col">Kilometers</th></tr>
+      </thead>
+      <tbody>
+      @for (highway of highways; track highway.code) {
+        @for (intersection of highway.intersections; track intersection.name) {
+          <tr><td>{{ highway.code }}</td><td>{{ intersection.name }}</td><td>{{ intersection.from }}–{{ intersection.to }} km</td></tr>
+        } @empty {
+          <tr><td>{{ highway.code }}</td><td>No intersections in this demo</td><td>—</td></tr>
+        }
+      }
+      </tbody>
+    </table>
+  </section>
+</main>

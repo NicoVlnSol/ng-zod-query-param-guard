@@ -39,6 +39,10 @@ export const demoRoutes: Routes = [
         },
         canActivate: [queryParamGuard(DemoPageQueryParamSchema, { fallbacks: {departmentQuery: Department.BACKOFFICE}})]
       },
+      {
+        path: 'highway',
+        loadChildren: () => import('./highway/highway-demo').then(module => module.highwayRoutes),
+      },
 
       {
         path: '**',
