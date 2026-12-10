@@ -6,7 +6,7 @@ import {firstValueFrom, of, ReplaySubject} from 'rxjs';
 import type {Observable} from 'rxjs';
 import {vi} from 'vitest';
 import * as z from 'zod';
-import {checksFor, pass, queryParamGuard, reject, repair} from './guard2';
+import {checksFor, pass, queryParamGuard, reject, repair} from './index';
 import {parseQueryParams} from './parser';
 
 type KilometerBounds = {begin: number; end: number};

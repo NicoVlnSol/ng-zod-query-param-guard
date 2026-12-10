@@ -3,5 +3,6 @@
  *
  * @packageDocumentation
  */
-export * from './guard';
+export {checksFor, pass, queryParamGuard, reject, repair} from './guard';
+export type {QueryParamGuardOptions} from './guard';
 export * from './parser';

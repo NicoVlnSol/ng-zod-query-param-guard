@@ -1,6 +1,6 @@
 import {concatMap, defer, from, isObservable, last, map, mergeMap, of, take, takeWhile, throwIfEmpty, toArray} from 'rxjs';
 import type {Observable} from 'rxjs';
-import type {CheckDefinition} from '../guard2';
+import type {CheckDefinition} from '../guard';
 import type {RepairPatch, RepairValue} from './types';
 
 type Values = Readonly<Record<string, unknown>>;

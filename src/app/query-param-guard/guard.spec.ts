@@ -4,7 +4,7 @@ import {NavigationCancel, NavigationCancellationCode, provideRouter, Router} fro
 import type {CanActivateFn} from '@angular/router';
 import {firstValueFrom, Observable, of, ReplaySubject} from 'rxjs';
 import * as z from 'zod';
-import {checksFor, pass, queryParamGuard, reject, repair} from './guard2';
+import {checksFor, pass, queryParamGuard, reject, repair} from './index';
 
 const routeCode = new InjectionToken<string>('route code');
 
