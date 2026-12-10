@@ -42,7 +42,7 @@ describe('Highway demo', () => {
   it('links to the page from the demo navigation and suggests intersections for the typed highway', async () => {
     const {page, enter} = await openDemo();
     const link = page.querySelector('nav[aria-label="Demo navigation"] a[aria-current="page"]');
-    expect(link?.textContent?.trim()).toBe('Highway');
+    expect(link?.textContent?.trim()).toBe('Highway (advanced)');
     expect(link?.getAttribute('href')).toBe('/demo/highway');
 
     enter('highway-code', 'A02');

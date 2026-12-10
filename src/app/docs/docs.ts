@@ -310,6 +310,137 @@ export class FiltersPage {
   },
 ];
 
+const highwayExamples = {
+  guard: {
+    id: 'highway-guard',
+    title: 'Highway schema and custom checks',
+    file: 'highway-query.ts',
+    code: `import * as z from 'zod';
+import { checksFor, pass, queryParamGuard, reject, repair } from '../../query-param-guard';
+
+const text = z.string().optional();
+export const highwayInputSchema = z.object({
+  route: text,
+  fromIntersection: text,
+  fromKilometer: text,
+  toIntersection: text,
+  toKilometer: text,
+});
+
+const kilometer = z.string()
+  .refine(value => value.trim().length > 0)
+  .transform(Number)
+  .refine(Number.isSafeInteger)
+  .optional();
+
+export const highwaySchema = highwayInputSchema.extend({
+  fromKilometer: kilometer,
+  toKilometer: kilometer,
+});
+
+const { group } = checksFor(highwaySchema);
+
+export const highwayGuard = queryParamGuard(highwaySchema, {
+  checks: group('serial')
+    .field('route', async code => {
+      if (code === undefined) return pass();
+      const highway = await findHighway(code);
+      return highway ? pass(highway) : reject();
+    })
+    .group('parallel')
+      .group('serial')
+        .field('fromIntersection', (value, { route }) => checkIntersection(value, route, 'Start'))
+        .field('fromKilometer', (value, { fromIntersection }) => checkKilometer(value, fromIntersection, 'Start'))
+      .endGroup()
+      .group('serial')
+        .field('toIntersection', (value, { route }) => checkIntersection(value, route, 'End'))
+        .field('toKilometer', (value, { toIntersection }) => checkKilometer(value, toIntersection, 'End'))
+      .endGroup()
+    .endGroup()
+    .check(['fromKilometer', 'toKilometer'], ({ fromKilometer, toKilometer }) => {
+      if (fromKilometer === undefined || toKilometer === undefined || fromKilometer <= toKilometer) {
+        return pass({ fromKilometer, toKilometer });
+      }
+      return repair({ fromKilometer: null, toKilometer: null });
+    }),
+});`,
+  },
+  form: {
+    id: 'highway-form-model',
+    title: 'Highway Signal Forms component',
+    file: 'highway-demo.ts',
+    code: `import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormField, form } from '@angular/forms/signals';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+import { injectQueryParamFormModel } from '../../query-param-guard/signal-forms';
+import { highwayInputSchema } from './highway-query';
+
+@Component({
+  selector: 'app-highway-demo',
+  imports: [FormField],
+  templateUrl: './highway-demo.html',
+})
+export class HighwayDemo {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly urlFilters = injectQueryParamFormModel(highwayInputSchema, {
+    emptyValues: {
+      route: '', fromIntersection: '', fromKilometer: '',
+      toIntersection: '', toKilometer: '',
+    },
+  });
+
+  private readonly draft = signal({ ...this.urlFilters() });
+  protected readonly highwayForm = form(this.draft);
+  protected readonly pending = signal(false);
+
+  constructor() {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event instanceof NavigationEnd && !this.pending()) {
+        this.draft.set({ ...this.urlFilters() });
+      }
+    });
+  }
+
+  protected async run(event: Event) {
+    event.preventDefault();
+    if (this.pending()) return;
+
+    const queryParams = Object.fromEntries(
+      Object.entries(this.draft()).map(([key, value]) => [key, value === '' ? null : value]),
+    );
+    const target = this.router.createUrlTree([], {
+      relativeTo: this.route,
+      queryParams,
+      queryParamsHandling: 'merge',
+      preserveFragment: true,
+    });
+
+    this.pending.set(true);
+    try {
+      await this.router.navigateByUrl(target, { onSameUrlNavigation: 'reload' });
+    } finally {
+      this.pending.set(false);
+    }
+  }
+}`,
+  },
+  template: {
+    id: 'highway-form-template',
+    title: 'Highway Signal Forms template',
+    file: 'highway-demo.html',
+    code: `<form (submit)="run($event)">
+  <label>Highway <input type="text" [formField]="highwayForm.route"></label>
+  <label>Start intersection <input type="text" [formField]="highwayForm.fromIntersection"></label>
+  <label>Start kilometer <input type="text" [formField]="highwayForm.fromKilometer"></label>
+  <label>End intersection <input type="text" [formField]="highwayForm.toIntersection"></label>
+  <label>End kilometer <input type="text" [formField]="highwayForm.toKilometer"></label>
+  <button type="submit" [disabled]="pending()">Run guard</button>
+</form>`,
+  },
+} satisfies Record<string, CodeExample>;
+
 @Component({
   selector: 'app-docs',
   templateUrl: './docs.html',
@@ -321,6 +452,7 @@ export class DocsComponent {
 
   protected readonly sections = guideSections;
   protected readonly formGuides = formGuides;
+  protected readonly highwayExamples = highwayExamples;
   protected readonly copyFeedback = signal<{ example: CodeExample; copied: boolean } | null>(null);
 
   protected async copyCode(example: CodeExample): Promise<void> {

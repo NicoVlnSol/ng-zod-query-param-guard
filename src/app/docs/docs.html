@@ -44,6 +44,13 @@
             </ul>
           </li>
           <li><a routerLink="/docs" fragment="url-behavior">URL behavior</a></li>
+          <li>
+            <a routerLink="/docs" fragment="advanced-topics">Advanced topics</a>
+            <ul>
+              <li><a routerLink="/docs" fragment="custom-checks">Custom query checks</a></li>
+              <li><a routerLink="/docs" fragment="highway">Highway demo</a></li>
+            </ul>
+          </li>
         </ul>
       </nav>
 
@@ -139,6 +146,86 @@
             </div>
           </dl>
           <p class="section-note">Back and Forward discard edits that are still waiting to be written.</p>
+        </section>
+
+        <section class="guide-section" id="advanced-topics" aria-labelledby="advanced-topics-title">
+          <h2 id="advanced-topics-title">Advanced topics</h2>
+
+          <section class="guide-section" id="custom-checks" aria-labelledby="custom-checks-title">
+            <h3 id="custom-checks-title">Custom query checks</h3>
+            <p>Use custom checks for rules that need a lookup or several parsed values. Build a plan with
+              <code>checksFor(schema)</code> and pass it as the <code>checks</code> option to <code>queryParamGuard</code>.
+              The guard runs the plan after Zod accepts the query.</p>
+
+            <dl class="behavior-list">
+              <div>
+                <dt><code>group('serial')</code></dt>
+                <dd>Run checks in order. A later check can read earlier <code>pass()</code> results from the
+                  <code>previous</code> argument. The group stops when a check requests a repair or rejects navigation.</dd>
+              </div>
+              <div>
+                <dt><code>group('parallel')</code></dt>
+                <dd>Run independent branches with the same results available before the group. Put dependencies in a serial
+                  branch. A rejection takes priority, and repairs to different keys can share one redirect.</dd>
+              </div>
+              <div>
+                <dt><code>.field(key, check)</code></dt>
+                <dd>Give the callback one parsed value. It can publish a result under that key or repair that key.</dd>
+              </div>
+              <div>
+                <dt><code>.check(keys, check)</code></dt>
+                <dd>Give the callback an object with the selected parsed values. Use this for rules like
+                  <code>fromKilometer &lt;= toKilometer</code>. Use <code>pass(&#123;...&#125;)</code> to publish results or
+                  <code>repair(&#123;...&#125;)</code> to change the declared keys.</dd>
+              </div>
+            </dl>
+            <p class="section-note">Nest either kind of group with <code>.group(...)</code> and close the child group with
+              <code>.endGroup()</code>. A callback can return a result directly, in a promise, or in an Observable. Its third
+              argument is the full parsed query.</p>
+
+            <dl class="behavior-list">
+              <div>
+                <dt><code>pass(value)</code></dt>
+                <dd>Continue and publish a value for later checks. Use <code>pass()</code> when you have no data to share.</dd>
+              </div>
+              <div>
+                <dt><code>reject()</code></dt>
+                <dd>Cancel navigation and keep the active URL.</dd>
+              </div>
+              <div>
+                <dt><code>repair(...)</code></dt>
+                <dd>Propose a raw URL value for one field or a patch for several fields. Use <code>null</code> to remove a key.
+                  The guard validates the repaired query before redirecting.</dd>
+              </div>
+            </dl>
+
+            <p class="section-note">In the highway demo, the route check publishes a highway record to both endpoint branches.
+              Each branch checks its intersection before using it to check the kilometer. The last check compares the two
+              kilometers. The excerpt uses the demo’s lookup functions. Add <code>highwayGuard</code> to the route’s
+              <code>canActivate</code>.</p>
+            <ng-container *ngTemplateOutlet="codeSample; context: { $implicit: highwayExamples.guard, anchor: highwayExamples.guard.id }" />
+          </section>
+
+          <section class="guide-section" id="highway" aria-labelledby="highway-title">
+            <h3 id="highway-title">Highway demo with Signal Forms</h3>
+            <p>Pick a preset or enter your own values, then select <strong>Run guard</strong>. The result shows the requested
+              and active URLs. Try <strong>Unknown highway</strong> to see a rejection or <strong>Reversed range</strong>
+              to see the guard remove both kilometers.</p>
+            <p><a class="example-link" routerLink="/demo/highway">Open the highway demo</a></p>
+            <p>Use <code>injectQueryParamFormModel</code> with <code>highwayInputSchema</code> to read the active URL as text.
+              Give optional fields an empty string so Signal Forms can bind them even when the URL omits them.
+              Bind <code>form()</code> to a local draft seeded from the helper.</p>
+            <p>The helper normally validates edits before writing them to the URL. Here, the draft holds the exact text
+              until submission so the guard can see values like <code>12.5</code>. Reload the draft after an external navigation
+              and keep the submitted text visible during a trial.</p>
+            <ng-container *ngTemplateOutlet="codeSample; context: { $implicit: highwayExamples.form, anchor: highwayExamples.form.id }" />
+            <ng-container *ngTemplateOutlet="codeSample; context: { $implicit: highwayExamples.template, anchor: highwayExamples.template.id }" />
+            <p class="section-note">
+              A blank field becomes <code>null</code> in the URL patch, which removes that key. The demo pairs
+              <code>onSameUrlNavigation: 'reload'</code> with <code>runGuardsAndResolvers: 'always'</code>
+              so <strong>Run guard</strong> also works when the requested URL is already active.
+            </p>
+          </section>
         </section>
         <div class="sr-only" role="status">
           @if (feedback) {
