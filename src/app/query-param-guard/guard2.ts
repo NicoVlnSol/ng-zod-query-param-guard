@@ -1,13 +1,12 @@
 import {firstValueFrom, from, Observable} from 'rxjs';
 import * as z from 'zod';
 import {createQuerySchemaValidator} from './_internal/query-schema-validation';
-import type {QueryParamShape, RawQueryParam} from './_internal/types';
+import type {QueryParamShape, RawQueryParam, RepairPatch, RepairValue} from './_internal/types';
 import type {QueryParamGuardOptions} from './guard';
 import type {CanActivateFn} from '@angular/router';
 import {toObservable} from '@angular/core/rxjs-interop';
 
-type RepairValue = RawQueryParam | null;
-type RawPatch = Readonly<Partial<Record<string, RepairValue>>>;
+type RawPatch = Partial<RepairPatch>;
 type Repair<Value> = {kind: 'repair'; value: Value};
 
 // Carry the actual patch keys so excess keys remain visible after the callback returns.
