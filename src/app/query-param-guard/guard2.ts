@@ -1,10 +1,13 @@
-import {firstValueFrom, from, Observable} from 'rxjs';
+import {inject, Injector, runInInjectionContext} from '@angular/core';
+import {Router} from '@angular/router';
+import {firstValueFrom, from, map, Observable} from 'rxjs';
 import * as z from 'zod';
+import {runQueryChecks} from './_internal/query-check-runner';
+import {createQueryRepairRedirects} from './_internal/query-repair-redirect';
 import {createQuerySchemaValidator} from './_internal/query-schema-validation';
 import type {QueryParamShape, RawQueryParam, RepairPatch, RepairValue} from './_internal/types';
 import type {QueryParamGuardOptions} from './guard';
 import type {CanActivateFn} from '@angular/router';
-import {toObservable} from '@angular/core/rxjs-interop';
 
 type RawPatch = Partial<RepairPatch>;
 type Repair<Value> = {kind: 'repair'; value: Value};
@@ -429,8 +432,8 @@ export function checksFor<Shape extends QueryParamShape>(_schema: z.ZodObject<Sh
 }
 
 /**
- * Creates an Angular guard that validates the query with Zod and redirects after a valid repair.
- * Custom check plans are type-checked here. This guard currently runs the schema phase.
+ * Creates an Angular guard that validates the query with Zod before running custom checks.
+ * A repair must produce a different, schema-valid URL. Checks run again when Angular evaluates the guard for that URL.
  *
  * @param schema The Zod object that defines the query contract.
  * @param options Raw URL fallbacks and the completed custom check plan.
@@ -443,10 +446,32 @@ export function queryParamGuard<Shape extends QueryParamShape, const Checks exte
   },
 ): CanActivateFn {
   const validate = createQuerySchemaValidator(schema, options?.fallbacks);
+  const checks = options?.checks;
+  const redirects = createQueryRepairRedirects(schema);
 
   return (route, state) => {
     const result = validate(route, state);
-    return result.success ? true : result.decision;
+    if (!checks) return result.success ? true : result.decision;
+
+    const router = inject(Router);
+    if (!result.success) {
+      return result.decision && redirects.follow(router, router.parseUrl(state.url), result.decision);
+    }
+
+    // Later checks can start after Angular's synchronous guard injection context has ended.
+    const injector = inject(Injector);
+    return runQueryChecks(checks, result.query, callback => runInInjectionContext(injector, callback)).pipe(
+      map(outcome => {
+        switch (outcome.kind) {
+          case 'pass':
+            return true;
+          case 'reject':
+            return false;
+          case 'repair':
+            return redirects.repair(router, router.parseUrl(state.url), outcome.patch);
+        }
+      }),
+    );
   };
 }
 

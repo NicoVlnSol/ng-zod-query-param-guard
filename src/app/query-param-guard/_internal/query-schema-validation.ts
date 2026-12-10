@@ -1,12 +1,28 @@
 import {inject} from '@angular/core';
 import {RedirectCommand, Router, UrlTree} from '@angular/router';
-import type {ActivatedRouteSnapshot, RouterStateSnapshot} from '@angular/router';
+import type {ActivatedRouteSnapshot, Params, RouterStateSnapshot} from '@angular/router';
 import type * as z from 'zod';
 import type {QueryParamShape, RawQueryParam} from './types';
 
 type QuerySchemaResult<Query> =
   | {success: true; query: Query}
   | {success: false; decision: false | RedirectCommand};
+
+export function createValidatedQueryRedirect(
+  schema: z.ZodObject<QueryParamShape>,
+  router: Router,
+  target: UrlTree,
+  queryParams: Params,
+): false | RedirectCommand {
+  const repairedUrl = router.serializeUrl(new UrlTree(target.root, queryParams, target.fragment));
+  if (repairedUrl === router.serializeUrl(target)) {
+    return false;
+  }
+
+  // Validate the query in the form Angular reads from the redirected URL.
+  const redirect = router.parseUrl(repairedUrl);
+  return schema.safeParse(redirect.queryParams).success ? new RedirectCommand(redirect) : false;
+}
 
 export function createQuerySchemaValidator<Shape extends QueryParamShape>(
   schema: z.ZodObject<Shape>,
@@ -48,18 +64,7 @@ export function createQuerySchemaValidator<Shape extends QueryParamShape>(
     // Use the pending URL so matrix parameters and named outlets survive the redirect.
     const router = inject(Router);
     const target = router.parseUrl(state.url);
-    const repairedUrl = router.serializeUrl(
-      new UrlTree(target.root, Object.fromEntries(repairedParams), target.fragment)
-    );
-
-    // An object-level failure can leave every field valid and produce the same URL.
-    if (repairedUrl === router.serializeUrl(target)) {
-      return {success: false, decision: false};
-    }
-
-    // Recheck the whole query in the form Angular will read on the redirected navigation.
-    const redirect = router.parseUrl(repairedUrl);
-    const decision = schema.safeParse(redirect.queryParams).success ? new RedirectCommand(redirect) : false;
+    const decision = createValidatedQueryRedirect(schema, router, target, Object.fromEntries(repairedParams));
     return {success: false, decision};
   };
 }
