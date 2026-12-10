@@ -12,6 +12,7 @@ npm start
 - [FormsModule demo](http://localhost:4200/demo/forms)
 - [Reactive Forms demo](http://localhost:4200/demo/reactive-forms)
 - [Signal Forms demo](http://localhost:4200/demo/signal-forms)
+- [Highway demo (advanced)](http://localhost:4200/demo/highway)
 
 The guard repairs `/demo/forms?ageQuery=oops` by removing the invalid age and adding `departmentQuery=Backoffice`. [Try the invalid URL](http://localhost:4200/demo/forms?ageQuery=oops) · [Open the docs page](http://localhost:4200/docs)
 
@@ -26,6 +27,9 @@ The guard repairs `/demo/forms?ageQuery=oops` by removing the invalid age and ad
   - [Signal Forms](#signal-forms)
   - [Options for Reactive Forms and Signal Forms](#options-for-reactive-forms-and-signal-forms)
 - [URL behavior](#url-behavior)
+- [Advanced topics](#advanced-topics)
+  - [Custom query checks](#custom-query-checks)
+  - [Highway demo with Signal Forms](#highway-demo-with-signal-forms)
 
 ## Define a schema
 
@@ -312,6 +316,159 @@ Both helpers read the URL when the component opens and refresh the form after na
 | Repeated | A URL with `?tag=one` opens with a string. `?tag=one&tag=two` opens with an array. If both are valid for your route, accept both shapes in the field schema and normalize the result to an array. |
 
 Back and Forward discard edits that are still waiting to be written.
+
+## Advanced topics
+
+### Custom query checks
+
+Use custom checks for rules that need a lookup or several parsed values. Build a plan with `checksFor(schema)` and pass it as the `checks` option to `queryParamGuard`. The guard runs the plan after Zod accepts the query.
+
+| API | Use it to |
+| --- | --- |
+| `group('serial')` | Run checks in order. Later checks can read earlier `pass()` results from the `previous` argument. A repair or rejection stops the group. |
+| `group('parallel')` | Run independent branches with the same results available before the group. A rejection takes priority, and repairs to different keys can share one redirect. |
+| `.field(key, check)` | Read one parsed value. The callback can publish a result under that key or repair it. |
+| `.check(keys, check)` | Read an object with the selected parsed values. Use `pass({...})` to publish results or `repair({...})` to change the declared keys. |
+
+Nest groups with `.group(...)` and close each child with `.endGroup()`. Put checks that depend on each other in a serial group. A callback can return a result directly, in a promise, or in an Observable. Its third argument is the full parsed query.
+
+- `pass(value)` continues and publishes a value for later checks. Use `pass()` when you have no data to share.
+- `reject()` cancels navigation and keeps the active URL.
+- `repair(...)` proposes a raw URL value for one field or a patch for several fields. Use `null` to remove a key. The guard validates the repaired query before redirecting.
+
+The highway guard publishes the highway record to both endpoint branches. Each branch checks its intersection before using it to check the kilometer. The last check compares the two kilometers. This excerpt uses the demo’s lookup functions. Add `highwayGuard` to the route’s `canActivate`. [Highway guard source](src/app/demo/highway/highway-query.ts)
+
+```ts
+import * as z from 'zod';
+import { checksFor, pass, queryParamGuard, reject, repair } from '../../query-param-guard';
+
+const text = z.string().optional();
+export const highwayInputSchema = z.object({
+  route: text,
+  fromIntersection: text,
+  fromKilometer: text,
+  toIntersection: text,
+  toKilometer: text,
+});
+
+const kilometer = z.string()
+  .refine(value => value.trim().length > 0)
+  .transform(Number)
+  .refine(Number.isSafeInteger)
+  .optional();
+
+export const highwaySchema = highwayInputSchema.extend({
+  fromKilometer: kilometer,
+  toKilometer: kilometer,
+});
+
+const { group } = checksFor(highwaySchema);
+
+export const highwayGuard = queryParamGuard(highwaySchema, {
+  checks: group('serial')
+    .field('route', async code => {
+      if (code === undefined) return pass();
+      const highway = await findHighway(code);
+      return highway ? pass(highway) : reject();
+    })
+    .group('parallel')
+      .group('serial')
+        .field('fromIntersection', (value, { route }) => checkIntersection(value, route, 'Start'))
+        .field('fromKilometer', (value, { fromIntersection }) => checkKilometer(value, fromIntersection, 'Start'))
+      .endGroup()
+      .group('serial')
+        .field('toIntersection', (value, { route }) => checkIntersection(value, route, 'End'))
+        .field('toKilometer', (value, { toIntersection }) => checkKilometer(value, toIntersection, 'End'))
+      .endGroup()
+    .endGroup()
+    .check(['fromKilometer', 'toKilometer'], ({ fromKilometer, toKilometer }) => {
+      if (fromKilometer === undefined || toKilometer === undefined || fromKilometer <= toKilometer) {
+        return pass({ fromKilometer, toKilometer });
+      }
+      return repair({ fromKilometer: null, toKilometer: null });
+    }),
+});
+```
+
+### Highway demo with Signal Forms
+
+Pick a preset or enter your own values, then select **Run guard** to compare the requested and active URLs. Try **Unknown highway** to see a rejection or **Reversed range** to see the guard remove both kilometers. [Open the highway demo](http://localhost:4200/demo/highway)
+
+Use `injectQueryParamFormModel` with `highwayInputSchema` to read the active URL as text. Set missing fields to `''` through `emptyValues` so Signal Forms can bind them. Copy those values into a local draft and pass the draft to `form()`.
+
+The helper normally validates edits before writing them to the URL. The draft keeps text like `12.5` until submission so the guard can handle it. Refresh the draft after external navigation and keep the submitted text visible during a trial. [Highway component](src/app/demo/highway/highway-demo.ts)
+
+```ts
+import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormField, form } from '@angular/forms/signals';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+import { injectQueryParamFormModel } from '../../query-param-guard/signal-forms';
+import { highwayInputSchema } from './highway-query';
+
+@Component({
+  selector: 'app-highway-demo',
+  imports: [FormField],
+  templateUrl: './highway-demo.html',
+})
+export class HighwayDemo {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly urlFilters = injectQueryParamFormModel(highwayInputSchema, {
+    emptyValues: {
+      route: '', fromIntersection: '', fromKilometer: '',
+      toIntersection: '', toKilometer: '',
+    },
+  });
+
+  private readonly draft = signal({ ...this.urlFilters() });
+  protected readonly highwayForm = form(this.draft);
+  protected readonly pending = signal(false);
+
+  constructor() {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event instanceof NavigationEnd && !this.pending()) {
+        this.draft.set({ ...this.urlFilters() });
+      }
+    });
+  }
+
+  protected async run(event: Event) {
+    event.preventDefault();
+    if (this.pending()) return;
+
+    const queryParams = Object.fromEntries(
+      Object.entries(this.draft()).map(([key, value]) => [key, value === '' ? null : value]),
+    );
+    const target = this.router.createUrlTree([], {
+      relativeTo: this.route,
+      queryParams,
+      queryParamsHandling: 'merge',
+      preserveFragment: true,
+    });
+
+    this.pending.set(true);
+    try {
+      await this.router.navigateByUrl(target, { onSameUrlNavigation: 'reload' });
+    } finally {
+      this.pending.set(false);
+    }
+  }
+}
+```
+
+```html
+<form (submit)="run($event)">
+  <label>Highway <input type="text" [formField]="highwayForm.route"></label>
+  <label>Start intersection <input type="text" [formField]="highwayForm.fromIntersection"></label>
+  <label>Start kilometer <input type="text" [formField]="highwayForm.fromKilometer"></label>
+  <label>End intersection <input type="text" [formField]="highwayForm.toIntersection"></label>
+  <label>End kilometer <input type="text" [formField]="highwayForm.toKilometer"></label>
+  <button type="submit" [disabled]="pending()">Run guard</button>
+</form>
+```
+
+A blank field becomes `null` in the URL patch, which removes that key. The demo pairs `onSameUrlNavigation: 'reload'` with `runGuardsAndResolvers: 'always'` so **Run guard** also works when the requested URL is already active. [Advanced topics on the docs page](http://localhost:4200/docs#advanced-topics)
 
 ## Development
 
